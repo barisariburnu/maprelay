@@ -1,0 +1,24 @@
+const {chromium}=require('playwright');
+const fs=require('node:fs');
+(async()=>{
+ fs.mkdirSync('test-results',{recursive:true});
+ const browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[],failed=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)failed.push(r.url()+' '+r.status());});
+ await page.goto((process.env.APP_URL||'http://127.0.0.1:8099')+'/');
+ await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Ready'),null,{timeout:30000});
+ await page.waitForFunction(()=>map.loaded() && map.queryRenderedFeatures().some(f=>f.source==='osmvt'),null,{timeout:30000});
+ await page.screenshot({path:'test-results/app-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Create GeoServer package'}).click();
+ await page.waitForFunction(()=>!document.getElementById('download').hidden,null,{timeout:60000});
+ const download=await page.locator('#download').getAttribute('href');
+ const response=await page.request.get((process.env.APP_URL||'http://127.0.0.1:8099')+''+download);if(response.status()!==200)throw Error('Download failed');
+ await page.goto((process.env.APP_URL||'http://127.0.0.1:8099')+'/admin.html');await page.locator('[data-key]').first().waitFor();
+ await page.screenshot({path:'test-results/theme-studio.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});await page.goto((process.env.APP_URL||'http://127.0.0.1:8099')+'/');
+ await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Ready'));await page.waitForTimeout(2000);
+ await page.screenshot({path:'test-results/app-mobile.png',fullPage:true});
+ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+ console.log(JSON.stringify({errors,failed,download,status:response.status(),mobileOverflow:overflow},null,2));
+ await browser.close();if(errors.length||failed.length||overflow)process.exitCode=1;
+})();

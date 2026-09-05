@@ -1,0 +1,69 @@
+{
+  "default": "midnight",
+  "themes": {
+    "midnight": {
+      "name": "Midnight",
+      "dark": true,
+      "accent": "#5cceb3",
+      "colors": {
+        "background": "#12212b",
+        "water": "#234959",
+        "waterways": "#234959",
+        "buildings": "#354a57",
+        "buildings_outline": "#435b68",
+        "railways": "#82969a",
+        "roads_outline": "#12212b",
+        "halo": "#12212b",
+        "label_city": "#e1edf0",
+        "label_roads": "#e1edf0",
+        "label_poi": "#e1edf0",
+        "landcover_forest": "#284838",
+        "landcover_green": "#284838",
+        "landcover_agriculture": "#293537",
+        "landcover_industrial": "#293537",
+        "landcover_military": "#293537",
+        "landcover_residential": "#293537",
+        "landcover_bare": "#293537",
+        "landcover_wetland": "#284838",
+        "roads_service": "#7ca7b3",
+        "roads_street": "#7ca7b3",
+        "roads_secondary": "#7ca7b3",
+        "roads_primary": "#5cceb3",
+        "roads_trunk": "#5cceb3",
+        "roads_motorway": "#5cceb3"
+      }
+    },
+    "paper": {
+      "name": "Paper",
+      "dark": false,
+      "accent": "#27886e",
+      "colors": {
+        "background": "#f4f3ed",
+        "water": "#aed7e6",
+        "waterways": "#aed7e6",
+        "buildings": "#d7d7cf",
+        "buildings_outline": "#bfc4bd",
+        "railways": "#879c9a",
+        "roads_outline": "#f4f3ed",
+        "halo": "#f4f3ed",
+        "label_city": "#30454b",
+        "label_roads": "#30454b",
+        "label_poi": "#30454b",
+        "landcover_forest": "#c9ddc5",
+        "landcover_green": "#c9ddc5",
+        "landcover_agriculture": "#e6e5d9",
+        "landcover_industrial": "#e6e5d9",
+        "landcover_military": "#e6e5d9",
+        "landcover_residential": "#e6e5d9",
+        "landcover_bare": "#e6e5d9",
+        "landcover_wetland": "#c9ddc5",
+        "roads_service": "#fafdfd",
+        "roads_street": "#fafdfd",
+        "roads_secondary": "#fafdfd",
+        "roads_primary": "#52a990",
+        "roads_trunk": "#52a990",
+        "roads_motorway": "#52a990"
+      }
+    }
+  }
+}

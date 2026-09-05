@@ -1,0 +1,17 @@
+name: Docker verification
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: ci-database-only-not-a-deployment-secret
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build test app publish
+      - run: docker compose run --rm test
+      - run: docker compose run --rm test ruff check server geoserver pipeline tools tests

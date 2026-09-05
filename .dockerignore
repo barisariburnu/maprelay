@@ -1,0 +1,20 @@
+# Default deny: only build inputs enter the context.
+**
+!Dockerfile
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!requirements*.txt
+!pyproject.toml
+!package.json
+!package-lock.json
+!docker/**
+!server/**
+!styles/**
+!web/**
+!pipeline/**
+!geoserver/**
+!tools/**
+!tests/**
+**/__pycache__/**
+**/*.pyc
+styles/backup/**

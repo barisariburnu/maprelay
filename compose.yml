@@ -1,0 +1,132 @@
+name: maprelay
+
+x-source-environment: &source-environment
+  DB_HOST: database
+  DB_PORT: "5432"
+  DB_NAME: maprelay
+  DB_USER: maprelay
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  OSM_SCHEMA: ${OSM_SCHEMA:-maprelay}
+  DATA_BOUNDS: ${DATA_BOUNDS:-[28.95,40.10,29.20,40.30]}
+  THEMES_FILE: /state/themes.json
+  CACHE_DIRECTORY: /cache
+  EXPORT_DIRECTORY: /exports
+
+services:
+  database:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_DB: maprelay
+      POSTGRES_USER: maprelay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maprelay -d maprelay"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    image: maprelay:local
+    build:
+      context: .
+      target: runtime
+    environment:
+      <<: *source-environment
+      PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:8099}
+      ADMIN_ENABLED: ${ADMIN_ENABLED:-1}
+      EXPORT_ENABLED: ${EXPORT_ENABLED:-1}
+      EXPORT_MAX_FEATURES: ${EXPORT_MAX_FEATURES:-500000}
+      QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS:-20000}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8099}:8099"
+    volumes:
+      - theme_data:/state
+      - tile_cache:/cache
+      - export_data:/exports
+    depends_on:
+      database:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    init: true
+    restart: unless-stopped
+
+  tools:
+    profiles: [tools]
+    image: maprelay-tools:local
+    build:
+      context: .
+      target: tools
+    environment: *source-environment
+    volumes:
+      - ./data:/data
+      - theme_data:/state
+      - tile_cache:/cache
+      - export_data:/exports
+    depends_on:
+      database:
+        condition: service_healthy
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment:
+      <<: *source-environment
+      THEMES_FILE: /app/styles/themes.json
+      GEOSERVER_PASSWORD: ${GEOSERVER_PASSWORD:-}
+    volumes:
+      - ./test-results:/app/test-results
+      - export_data:/exports
+
+  browser-test:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: docker/browser.Dockerfile
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      APP_URL: http://127.0.0.1:8099
+    volumes:
+      - ./test-results:/app/test-results
+    shm_size: 1gb
+    init: true
+
+  geoserver:
+    profiles: [wms-test]
+    image: docker.osgeo.org/geoserver:3.0.1
+    environment:
+      SKIP_DEMO_DATA: "true"
+      GEOSERVER_ADMIN_USER: admin
+      GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_PASSWORD:-local-test-only-change-me}
+      EXTRA_JAVA_OPTS: -Xms256m -Xmx1024m
+    ports:
+      - "127.0.0.1:${GEOSERVER_PORT:-8089}:8080"
+    volumes:
+      - geoserver_data:/opt/geoserver_data
+
+  publish:
+    profiles: [publish]
+    build:
+      context: .
+      target: publisher
+    volumes:
+      - ${BUNDLE_DIRECTORY:-./bundle}:/bundle:ro
+    stdin_open: true
+    tty: true
+
+volumes:
+  database_data:
+  theme_data:
+  tile_cache:
+  export_data:
+  geoserver_data:

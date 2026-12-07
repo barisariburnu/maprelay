@@ -1,153 +1,153 @@
 # MapRelay
 
-**English** · [Türkçe](README.tr.md)
+**Türkçe** · [English](README.en.md)
 
-MapRelay is an MIT-licensed, Docker-only workspace for turning regional OpenStreetMap data into portable publications for an **existing GeoServer**. Import a PBF, preview a map, customize a palette, choose a region, and download Shapefiles plus SLD styles. Publish the package on your institutional GeoServer without giving that server access to the source database.
+MapRelay, bölgesel OpenStreetMap (OSM) verilerini mevcut bir **GeoServer** sunucusunda yayımlamak için Shapefile ve SLD paketleri hazırlayan bir uygulamadır. Docker ile bir OSM PBF dosyasını PostGIS'e aktarın, MapLibre'de haritayı önizleyin ve seçtiğiniz bölgeyi, katmanları ve stilleri ZIP olarak indirin. GeoServer, paketteki dosyaları kullanarak kaynak PostGIS veritabanına bağlanmadan WMS yayını sunar.
 
-MapRelay is a standalone implementation with its own server, osm2pgsql Flex schema, style generator and palettes. It does not ship code, SQL or themes from the unlicensed application that originally inspired the workflow. See [provenance](THIRD_PARTY_NOTICES.md).
+MapRelay, MIT lisanslı bağımsız bir uygulamadır. Sunucu, osm2pgsql Flex veri modeli, stil üreticisi ve varsayılan paletler bu proje için geliştirilmiştir. Ayrıntılar [kaynak ve lisans bildirimlerinde](THIRD_PARTY_NOTICES.md) yer alır.
 
-## Contents
+## İçindekiler
 
-- [Capabilities](#capabilities)
-- [Architecture](#architecture)
-- [Requirements](#requirements)
-- [Quick start](#quick-start)
-- [Publish to GeoServer](#publish-to-geoserver)
-- [Configuration](#configuration)
-- [Persistent data](#persistent-data)
-- [Updates and backups](#updates-and-backups)
-- [Development and tests](#development-and-tests)
+- [Özellikler](#özellikler)
+- [Mimari](#mimari)
+- [Gereksinimler](#gereksinimler)
+- [Hızlı başlangıç](#hızlı-başlangıç)
+- [GeoServer üzerinde yayınlama](#geoserver-üzerinde-yayınlama)
+- [Yapılandırma](#yapılandırma)
+- [Kalıcı veriler](#kalıcı-veriler)
+- [Güncelleme ve yedekleme](#güncelleme-ve-yedekleme)
+- [Geliştirme ve testler](#geliştirme-ve-testler)
 - [API](#api)
-- [Limitations and troubleshooting](#limitations-and-troubleshooting)
-- [License and contribution](#license-and-contribution)
+- [Sınırlar ve sorun giderme](#sınırlar-ve-sorun-giderme)
+- [Lisans ve katkı](#lisans-ve-katkı)
 
-## Capabilities
+## Özellikler
 
-- Regional OSM PBF import with a project-owned osm2pgsql Flex pipeline.
-- Indexed EPSG:3857 PostGIS data and on-demand vector tiles.
-- MapLibre map preview, Midnight and Paper palettes, and a persistent theme editor.
-- Region and layer selection with an asynchronous export/download workflow.
-- UTF-8 Shapefile ZIPs, SLD 1.0 styles, palette, manifest, checksums and publication instructions in each package.
-- Docker-based publication to a new workspace on an existing GeoServer.
-- Independent WMS serving from files uploaded to the destination; no source database credentials in the package.
-- Docker-based unit/API, browser and optional live WMS verification.
+- Projeye ait osm2pgsql Flex yapılandırmasıyla bölgesel OSM PBF içe aktarımı.
+- EPSG:3857 geometrileri, PostGIS mekânsal indeksleri ve istek üzerine üretilen vektör karolar (MVT).
+- MapLibre harita önizlemesi, Midnight/Paper paletleri ve kalıcı tema düzenleyicisi.
+- Bölge ve katman seçimi, arka planda dışa aktarma ve ZIP indirme.
+- UTF-8 Shapefile dosyaları, SLD 1.0 stilleri, palet, paket bildirimi, SHA-256 özetleri ve yayınlama kılavuzu.
+- Docker aracılığıyla mevcut GeoServer'da yeni bir çalışma alanına yayınlama.
+- Hedef sunucunun yalnızca kendisine yüklenen dosyalardan bağımsız WMS sunması.
+- Docker içinde birim/API, tarayıcı ve isteğe bağlı gerçek WMS testleri.
 
-## Architecture
+## Mimari
 
 ```text
 Geofabrik / OSM PBF
         │
         ▼
- tools container → osm2pgsql Flex → dedicated PostGIS
-                                      │
-                             app container
-                             ├── vector map preview
-                             ├── persistent theme studio
-                             └── regional publication ZIP
-                                           │ transfer files
-                                           ▼
-                                  publisher container
-                                           │ GeoServer REST
-                                           ▼
-                              existing institutional GeoServer
-                              Shapefile stores + SLD + layer group
-                                           │
-                                           ▼
-                                      WMS clients
+ tools konteyneri → osm2pgsql Flex → bağımsız PostGIS
+                                         │
+                                  app konteyneri
+                                  ├── harita önizlemesi
+                                  ├── kalıcı tema düzenleyicisi
+                                  └── bölgesel yayın ZIP'i
+                                              │ dosya aktarımı
+                                              ▼
+                                     publish konteyneri
+                                              │ GeoServer REST
+                                              ▼
+                                  mevcut kurumsal GeoServer
+                                  Shapefile + SLD + katman grubu
+                                              │
+                                              ▼
+                                          WMS istemcileri
 ```
 
-The optional local GeoServer is only a verification fixture. The default stack consists of the app and its source PostGIS database. No GeoServer is required to create an export.
+Varsayılan kurulumda yalnızca uygulama ve kaynak PostGIS bulunur. Yerel GeoServer servisi test içindir ve isteğe bağlıdır. Dışa aktarma için varsayılan kurulum yeterlidir.
 
-## Requirements
+## Gereksinimler
 
-- Docker Engine or Docker Desktop running Linux containers.
-- Docker Compose v2 (`docker compose`), with support for profiles, build targets and service health dependencies.
-- Internet access for initial image builds and downloading source data. Once images, regional data and bundled glyphs are present, the core map/export workflow runs locally.
-- For a first city-sized trial, allocate about 4 GB RAM and 10 GB free disk to Docker. These are starting estimates, not guarantees. Larger PBFs need substantially more resources; split them before import.
-- A browser for the operator UI. Publication requires network access and upload permissions on the destination GeoServer.
+- Linux konteynerleri çalıştıran Docker Engine veya Docker Desktop.
+- Servis profillerini, imaj derleme hedeflerini ve servis sağlık kontrollerine bağlı başlatmayı destekleyen Docker Compose v2 (`docker compose`).
+- İlk imaj oluşturma ve veri indirme sırasında internet erişimi. İmajlar, bölgesel veri ve fontlar hazır olduğunda harita önizlemesi ve dışa aktarma yerel ortamda çalışır.
+- İlk şehir ölçeğindeki deneme için Docker'a yaklaşık 4 GB RAM ve 10 GB boş disk ayırabilirsiniz. Bunlar başlangıç tahminidir; büyük PBF dosyaları daha fazla kaynak gerektirir. İçe aktarmadan önce bölgesel kesit hazırlayın.
+- Operatör arayüzü için tarayıcı. Yayınlama için kurumsal GeoServer'a ağ erişimi ve dosya yükleme yetkisi.
 
-**No host Python, Node.js, PostgreSQL, osm2pgsql or GDAL installation is required.** All supported execution and verification commands below use Docker.
+**Ana bilgisayara Python, Node.js, PostgreSQL, osm2pgsql veya GDAL kurmanız gerekmez.** Aşağıdaki çalıştırma ve test komutları Docker kullanır.
 
-## Quick start
+## Hızlı başlangıç
 
-### 1. Configure
+### 1. Yapılandırmayı hazırlayın
 
-Download or clone this repository and open a terminal in its root. Copy `.env.example` to `.env` using your editor or file manager. Set a long random `DB_PASSWORD`; configure `DATA_BOUNDS` for the intended region.
+Depoyu indirin/klonlayın ve kök dizininde terminal açın. Editörünüz veya dosya yöneticinizle `.env.example` dosyasının `.env` adlı kopyasını oluşturun. `DB_PASSWORD` için uzun ve rastgele bir parola belirleyin. `DATA_BOUNDS` değerini kullanacağınız bölgeye göre düzenleyin.
 
-To generate a password using Docker:
+Docker ile parola üretmek için:
 
 ```sh
 docker run --rm python:3.12-slim-bookworm python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-The default browser address is `http://127.0.0.1:8099`. If you change `APP_PORT`, update `PUBLIC_URL` to the same browser-visible address. Keep `.env` out of version control.
+Varsayılan arayüz adresi `http://127.0.0.1:8099` olur. `APP_PORT` değişirse `PUBLIC_URL` değerini de tarayıcıdan erişilen aynı adrese göre değiştirin. Gerçek `.env` dosyasını Git'e eklemeyin.
 
-### 2. Start the database and build the importer
+### 2. Veritabanını başlatın ve veri aracını oluşturun
 
 ```sh
 docker compose up -d database
 docker compose build tools
 ```
 
-The database is on the private Compose network. It has no published host port. Do not set `DB_HOST` to localhost: the Compose services use the internal `database` hostname.
+Veritabanı, Compose'un özel ağında çalışır. Konteynerler veritabanına `database` adıyla bağlanır ve ana bilgisayara bir veritabanı portu açılmaz.
 
-### 3. Obtain a regional PBF
+### 3. Bölgesel PBF verisini hazırlayın
 
-Place an existing city/region PBF in `data/`, or download one through the tools service. Example using Geofabrik Turkey data:
+Elinizdeki bir şehir/bölge PBF dosyasını `data/` dizinine koyun veya araç konteyneriyle indirin. Geofabrik Türkiye örneği:
 
 ```sh
 docker compose run --rm tools python pipeline/download.py https://download.geofabrik.de/europe/turkey-latest.osm.pbf /data/turkey.osm.pbf
 ```
 
-The download command refuses an existing output filename and prints the SHA-256 digest. If you have a trusted expected digest, add `--sha256 DIGEST`. Computing a digest without comparing it to a trusted value is not source verification.
+İndirme aracı mevcut dosyanın üzerine yazmaz ve SHA-256 özetini gösterir. Güvenilir bir kaynaktan aldığınız beklenen özet varsa `--sha256 OZET` ekleyebilirsiniz. Sadece özeti hesaplamak, güvenilir bir değerle karşılaştırmadıkça kaynağı doğrulamış olmaz.
 
-For the Bursa example, extract a small rectangle before import:
+Bursa için küçük bir kesit hazırlayın:
 
 ```sh
 docker compose run --rm tools osmium extract -b 28.95,40.10,29.20,40.30 /data/turkey.osm.pbf -o /data/bursa.osm.pbf
 ```
 
-Coordinates always mean **west, south, east, north** in WGS84. The importer can process complete ways extending beyond the extraction rectangle. Export clips them again to the selected bounds.
+Koordinat sırası WGS84 cinsinden **batı, güney, doğu, kuzey** şeklindedir. Kesit, bazı OSM çizgilerini bütün olarak alabilir. Dışa aktarma bunları seçilen dikdörtgene göre yeniden kırpar.
 
-### 4. Import and start the application
+### 4. İçe aktarın ve uygulamayı açın
 
 ```sh
 docker compose run --rm tools python pipeline/import_osm.py /data/bursa.osm.pbf
 docker compose up --build -d app
 ```
 
-Open [MapRelay](http://127.0.0.1:8099/). The region above matches the default `.env.example` bounds. For another region, change `DATA_BOUNDS` before starting the app.
+[MapRelay'i açın](http://127.0.0.1:8099/). Örnekteki bölge, `.env.example` sınırlarıyla eşleşir. Başka bir bölge kullanıyorsanız uygulamayı başlatmadan önce `DATA_BOUNDS` değerini değiştirin.
 
-The import creates eight tables in the `maprelay` schema: `landcover`, `water`, `waterways`, `buildings`, `roads`, `railways`, `places` and `poi`. Geometry is projected to EPSG:3857 during import. No external coastline or Natural Earth tables, legacy views, or second SQL setup step are required.
+İçe aktarım, `maprelay` şemasında şu sekiz tabloyu oluşturur. `landcover`, `water`, `waterways`, `buildings`, `roads`, `railways`, `places`, `poi`. Geometriler doğrudan EPSG:3857 olarak saklanır. İçe aktarma için proje ile gelen osm2pgsql Flex yapılandırması yeterlidir.
 
-If you start the app before importing, it can show zero available layers. Import data and reload the page.
+Veri içe aktarılmadan açılan uygulamada kullanılabilir katman sayısı sıfır olabilir. İçe aktarımı tamamlayıp sayfayı yenileyin.
 
-### 5. Create a publication package
+### 5. Yayın paketi oluşturun
 
-1. Select a palette, or open **Theme studio** to customize and save one.
-2. Enter export bounds or click **Use current map view**.
-3. Select the required layers and click **Create GeoServer package**.
-4. Wait for completion and download the ZIP.
+1. Bir palet seçin veya **Theme studio** bölümünde düzenleyip kaydedin.
+2. Dışa aktarılacak bölgenin sınırlarını girin veya **Use current map view** düğmesine basın.
+3. Katmanları seçip **Create GeoServer package** düğmesine basın.
+4. İşlem tamamlandığında **Download publication ZIP** bağlantısından paketi indirin.
 
-The package includes per-layer data ZIPs, SLD styles, `palette.json`, `manifest.json`, software license, publication guide, uploader, Dockerfile and a small standalone Compose file. No institution credentials or live source connection settings are included.
+Pakette katman ZIP'leri, SLD stilleri, `palette.json`, `manifest.json`, yazılım lisansı, yayınlama kılavuzu, yükleme aracı, Dockerfile ve bağımsız Compose dosyası bulunur. Kurum parolaları ve canlı kaynak veritabanı bağlantısı pakete girmez.
 
-For a command-line export using the same persistent palettes:
+Kayıtlı `midnight` paletiyle komut satırından da paket oluşturabilirsiniz.
 
 ```sh
 docker compose run --rm tools python tools/export_geoserver.py --theme midnight --bbox 28.95 40.10 29.20 40.30
 ```
 
-The command prints `/exports/EXPORT_ID.zip`. Copy it out without installing any tools on the host:
+Komut `/exports/EXPORT_ID.zip` yolunu gösterir. Dosyayı ana bilgisayara kopyalayın:
 
 ```sh
 docker compose cp app:/exports/EXPORT_ID.zip ./publication.zip
 ```
 
-## Publish to GeoServer
+## GeoServer üzerinde yayınlama
 
-### From the extracted package
+### Çıkarılmış paketten yayınlama
 
-Transfer and extract the publication ZIP on a machine with Docker and access to the institution's GeoServer. Open a terminal in the extracted directory:
+ZIP'i Docker kurulu ve kurumsal GeoServer'a erişebilen bir bilgisayara taşıyıp çıkarın. Çıkarılan klasörde terminal açın:
 
 ```sh
 docker compose build publish
@@ -155,64 +155,64 @@ docker compose run --rm publish --url https://maps.example.org/geoserver --works
 docker compose run --rm publish --url https://maps.example.org/geoserver --workspace bursa_20260905 --username publisher
 ```
 
-The first run validates files, checksums and layer order without making network requests. The second prompts for the password without echo. The initial image build requires internet or a preloaded equivalent image. The destination GeoServer needs standard Shapefile and SLD support; no PostGIS connection or additional data plugin is used by this workflow.
+İlk çalıştırma dosyaları, özetleri ve katman sırasını ağa bağlanmadan doğrular. İkinci çalıştırmada parola gizli olarak sorulur. İlk imaj oluşturma için internet veya önceden yüklenmiş uygun imaj gerekir. Hedef GeoServer, standart Shapefile ve SLD desteğini kullanır.
 
-The uploader creates a **new workspace**, uploads each data ZIP, assigns styles and creates an ordered layer group. It prints WMS GetCapabilities and GetMap URLs. Add the capabilities URL to QGIS or your institutional viewer and select the group. Retain the OpenStreetMap attribution in that viewer.
+Araç **yeni bir çalışma alanı (workspace)** açar, katmanları yükler, stilleri atar ve sıralı bir katman grubu oluşturur. WMS GetCapabilities ve GetMap adreslerini gösterir. GetCapabilities adresini QGIS'e veya kurumsal harita istemcinize ekleyip grubu seçin. İstemci haritasında OpenStreetMap atfını gösterin.
 
-Existing workspaces are rejected. For an update, use a new dated workspace, validate it, then switch clients. A failed upload may leave a partial new workspace; inspect it before administrator-managed cleanup. The uploader never deletes previous publications.
+Var olan workspace üzerine yazılmaz. Güncellemede tarihli yeni bir çalışma alanı oluşturun. Yayını doğruladıktan sonra istemcileri yeni adrese yönlendirin. Yarım kalan yükleme yeni workspace'te kısmi kaynaklar bırakabilir; yönetici temizliği öncesinde bunları inceleyin. Araç eski yayınları silmez.
 
-Use HTTPS remotely. With a private certificate authority, build the publisher image with that CA trusted; do not disable TLS verification. If REST upload is not permitted, follow the manual Shapefile/SLD instructions in the package's `PUBLISHING.md`.
+Uzak bağlantılarda HTTPS kullanın. Kurumsal özel sertifika otoritesi varsa yayınlama imajına bu CA'yı güvenilir olarak ekleyin; TLS doğrulamasını kapatmayın. REST yüklemesine izin verilmiyorsa paketteki `PUBLISHING.md` dosyasının elle Shapefile/SLD yayınlama adımlarını uygulayın.
 
-### From the source repository
+### Kaynak depodan yayınlama
 
-Set `BUNDLE_DIRECTORY` in `.env` to an extracted package directory, then use the optional profile:
+`.env` içinde `BUNDLE_DIRECTORY` değerini çıkarılmış paket dizinine ayarlayın:
 
 ```sh
 docker compose build publish
 docker compose run --rm publish --url https://maps.example.org/geoserver --workspace bursa_20260905 --username publisher --dry-run
 ```
 
-The publisher service is independent of the app and source database. It mounts only the selected bundle and does not inherit their passwords.
+Bu servis kaynak uygulamadan/veritabanından bağımsızdır; yalnızca belirtilen paketi bağlar ve kaynak parolalarını devralmaz.
 
-## Configuration
+## Yapılandırma
 
-| Variable | Default | Purpose |
+| Değişken | Varsayılan | İşlev |
 |---|---|---|
-| `DB_PASSWORD` | Required | Dedicated source PostGIS password |
-| `BIND_ADDRESS` | `127.0.0.1` | Host address on which the operator app is published |
-| `APP_PORT` | `8099` | Host app port |
-| `PUBLIC_URL` | `http://127.0.0.1:8099` | Browser-visible base URL for tiles and fonts |
-| `DATA_BOUNDS` | `[28.95,40.10,29.20,40.30]` | Initial preview/export rectangle, WGS84 |
-| `OSM_SCHEMA` | `maprelay` | Dedicated source schema; lowercase SQL identifier |
-| `ADMIN_ENABLED` | `1` | Enable palette modifications |
-| `EXPORT_ENABLED` | `1` | Enable export API and downloads |
-| `EXPORT_MAX_FEATURES` | `500000` | Total feature limit per package |
-| `QUERY_TIMEOUT_MS` | `20000` | MVT query timeout; export statements have a separate 300 s timeout |
-| `GEOSERVER_PORT` | `8089` | Optional test GeoServer host port |
-| `GEOSERVER_PASSWORD` | Example must be changed | Optional test GeoServer password, not the institutional account |
-| `BUNDLE_DIRECTORY` | `./bundle` | Extracted package mounted by the repository publisher service |
+| `DB_PASSWORD` | Zorunlu | Kaynak PostGIS parolası |
+| `BIND_ADDRESS` | `127.0.0.1` | Operatör arayüzünün ana bilgisayardaki dinleme adresi |
+| `APP_PORT` | `8099` | Arayüz portu |
+| `PUBLIC_URL` | `http://127.0.0.1:8099` | Tarayıcının harita karolarına ve yazı tiplerine eriştiği temel adres |
+| `DATA_BOUNDS` | `[28.95,40.10,29.20,40.30]` | Harita ve dışa aktarma için başlangıç sınırları (WGS84) |
+| `OSM_SCHEMA` | `maprelay` | Küçük harfli, bağımsız kaynak şeması |
+| `ADMIN_ENABLED` | `1` | Palet değişikliklerini açar/kapatır |
+| `EXPORT_ENABLED` | `1` | Dışa aktarma ve indirme API'sini açar/kapatır |
+| `EXPORT_MAX_FEATURES` | `500000` | Paket başına toplam kayıt sınırı |
+| `QUERY_TIMEOUT_MS` | `20000` | MVT sorgularının milisaniye cinsinden zaman aşımı. Dışa aktarma sorgularının sınırı 300 saniyedir |
+| `GEOSERVER_PORT` | `8089` | İsteğe bağlı test GeoServer portu |
+| `GEOSERVER_PASSWORD` | Örnek değer değiştirilmeli | Test GeoServer parolası; kurum hesabı değildir |
+| `BUNDLE_DIRECTORY` | `./bundle` | Yayınlama servisine bağlanan çıkarılmış paket dizini |
 
-Run `docker compose config --quiet` to validate configuration without printing secrets. Do not publish the full output of `docker compose config` or container environment inspection.
+Gizli değerleri yazdırmadan yapılandırmayı doğrulamak için `docker compose config --quiet` kullanın. `docker compose config` veya konteyner ortam değişkenlerinin tam çıktısını paylaşmayın.
 
-## Persistent data
+## Kalıcı veriler
 
-| Volume / directory | Content |
+| Docker birimi / dizin | İçerik |
 |---|---|
-| `database_data` | Imported OSM and source database |
-| `theme_data` | `themes.json` and operator palette edits |
-| `tile_cache` | Cached MVT files |
-| `export_data` | Completed publication ZIPs |
-| `geoserver_data` | Optional test server stores/styles/configuration |
-| `./data` | Host-mounted PBF input and tool outputs; excluded from Git |
-| `./test-results` | Optional verification artifacts; excluded from Git |
+| `database_data` | İçe aktarılan OSM ve kaynak veritabanı |
+| `theme_data` | `themes.json` ve operatörün palet değişiklikleri |
+| `tile_cache` | MVT önbelleği |
+| `export_data` | Tamamlanan yayın ZIP'leri |
+| `geoserver_data` | İsteğe bağlı test sunucusunun verileri/stilleri |
+| `./data` | PBF girişleri ve araç çıktıları; Git dışında |
+| `./test-results` | Test çıktıları; Git dışında |
 
-Normal app restarts and image rebuilds preserve volumes. Initial defaults are copied to the theme volume only if it is empty. Source files are immutable inside the runtime container; UI theme editing changes persistent state, not Git files.
+Yeniden başlatma ve imaj güncelleme işlemleri Docker birimlerini korur. Varsayılan temalar yalnızca boş tema alanına ilk açılışta kopyalanır. Arayüzdeki değişiklikler Git dosyalarını değil kalıcı durumu günceller; çalışma imajındaki uygulama dosyaları salt okunurdur.
 
-Export jobs run one at a time in one app process. Job status is held in memory and expires on restart or after 20 newer jobs. ZIPs remain in the export volume; copy them with `docker compose cp`. Manage old ZIPs and cache files according to your retention needs; TTL invalidates cache reads but does not impose a disk quota. Do not scale the app to multiple workers without replacing the in-memory job registry.
+Aynı anda tek bir dışa aktarma işi çalışır. Uygulama iş durumunu bellekte tutar ve yeniden başlatıldığında veya 20 yeni işten sonra bu kaydı kaldırır. ZIP'ler Docker biriminde kalır ve `docker compose cp` ile alınabilir. Eski ZIP ve önbellek dosyaları için saklama politikanızı uygulayın; önbellek süresi dolması disk kotası oluşturmaz. Bellek içi iş sistemi değiştirilmeden uygulamayı birden fazla worker'a ölçeklemeyin.
 
-## Updates and backups
+## Güncelleme ve yedekleme
 
-Before replacing input data, stop the app, back up the dedicated database and then import:
+Veri değiştirmeden önce uygulamayı durdurun, kaynak veritabanını yedekleyin ve yeni PBF'i içe aktarın:
 
 ```sh
 docker compose stop app
@@ -222,24 +222,24 @@ docker compose run --rm tools python pipeline/import_osm.py /data/new-region.osm
 docker compose up -d app
 ```
 
-`--replace` authorizes recreation of the MapRelay source tables. Imports are not an atomic blue/green data swap; a failed replacement needs recovery or a retry while the app remains stopped. Source replacement invalidates local cached tiles. Clients and external proxies may retain tiles until their cache expires. Existing exported packages and destination WMS publications do not update automatically.
+`--replace`, MapRelay kaynak tablolarının yeniden oluşturulmasını açıkça ister. İçe aktarım atomik bir veri sürümü geçişi değildir; başarısız aktarımda uygulama kapalıyken yeniden deneme veya geri yükleme gerekir. Başarılı aktarım yerel karo önbelleğini geçersiz kılar. İstemci ve proxy önbellekleri, süreleri dolana kadar eski karoları sunabilir. WMS yayınını yenilemek için yeni bir paket oluşturup yayımlayın.
 
-Back up the themes with `docker compose cp app:/state/themes.json ./themes-backup.json`; copy required ZIPs similarly. A basic database restore into the stopped-app stack is:
+Tema yedeği için `docker compose cp app:/state/themes.json ./themes-backup.json` kullanın. Gerekli ZIP'leri de benzer şekilde kopyalayın. Uygulama kapalıyken temel veritabanı geri yükleme örneği:
 
 ```sh
 docker compose cp ./maprelay.dump database:/tmp/maprelay.dump
 docker compose exec database pg_restore -U maprelay -d maprelay --clean --if-exists /tmp/maprelay.dump
 ```
 
-Restore only into the intended dedicated database after verifying the backup. Test recovery in a separate Compose project before relying on a backup strategy. `docker compose down` removes containers and the network but preserves named volumes. Adding `--volumes` also deletes the project's stored data; do not use it for a routine restart.
+Yedeği doğrulayıp yalnızca amaçlanan bağımsız veritabanına geri yükleyin. Yedek stratejisine güvenmeden önce ayrı bir Compose projesinde kurtarmayı deneyin. `docker compose down` konteynerleri ve ağı kaldırır. Adlandırılmış Docker birimleri korunur. `--volumes` eklemek proje verilerini de siler; normal yeniden başlatmada kullanmayın.
 
-To rebuild after a source-code change:
+Kod güncellemesi sonrasında:
 
 ```sh
 docker compose up --build -d app
 ```
 
-## Development and tests
+## Geliştirme ve testler
 
 ```sh
 docker compose build test
@@ -247,17 +247,17 @@ docker compose run --rm test
 docker compose run --rm test ruff check server geoserver pipeline tools tests
 ```
 
-The test image needs no database for unit/API tests. Tests cover export bounds, UTF-8 fields, numeric limits, checksums, refusing existing destination workspaces, theme persistence, invalid palettes and protected routes.
+Birim/API testleri için çalışan veritabanı gerekmez. Testler sınır doğrulaması, UTF-8 alanlar, sayısal sınırlar, dosya özetleri, mevcut workspace'e yazmayı reddetme, tema kalıcılığı ve geçersiz paletleri kapsar.
 
-Browser verification requires imported data and a healthy app:
+Tarayıcı testi için veri içe aktarılmış ve uygulama sağlıklı olmalıdır:
 
 ```sh
 docker compose run --rm --build browser-test
 ```
 
-It uses Chromium inside a Playwright container, checks actual rendered map features, export/download, the palette editor and mobile overflow. The test container shares the app's network namespace; this default test is intended for `PUBLIC_URL=http://127.0.0.1:8099`. A custom public hostname requires matching resolution or adapting the test environment.
+Test, Playwright konteynerindeki Chromium'u kullanır; gerçekten çizilmiş harita öğelerini, paket oluşturmayı ve indirmeyi, tema düzenleyicisini ve mobil taşmayı kontrol eder. Uygulamanın ağ alanını paylaşır ve varsayılan `PUBLIC_URL=http://127.0.0.1:8099` ayarını hedefler. Özel alan adı kullanıyorsanız ad çözümlemesini veya test ortamını uyarlayın.
 
-Optional independent WMS verification:
+İsteğe bağlı bağımsız WMS testi:
 
 ```sh
 docker compose --profile wms-test up -d geoserver
@@ -266,44 +266,44 @@ docker compose run --rm test python tools/verify_publication.py --url http://geo
 docker compose run --rm test python tools/verify-wms-axis.py
 ```
 
-Wait for GeoServer to finish starting before running the test. The test publishes to a fresh `qa_*` workspace and produces capabilities, image and package checks. These test workspaces persist; remove obsolete ones through the test server's administration interface. Unit and lint checks are also configured in `.github/workflows/ci.yml` for GitHub Actions. A configured workflow is not evidence that a hosted CI run has occurred.
+GeoServer'ın açılışı tamamlandıktan sonra testi çalıştırın. Test yeni bir `qa_*` workspace açar ve capabilities, harita görseli, paket kontrollerini üretir. Test workspace'leri kalıcıdır; gereksiz olanları test sunucusunun yönetim arayüzünden kaldırın. GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml) ile birim testlerini ve Ruff denetimini çalıştırır. Bursa verisiyle yapılan yerel kontroller [doğrulama notlarında](docs/verification.md) yer alır.
 
 ## API
 
-| Endpoint | Purpose |
+| Uç nokta | İşlev |
 |---|---|
-| `GET /health` | Source database reachability |
-| `GET /themes` | Available palettes |
-| `GET /styles/{key}.json` | Generated MapLibre style |
-| `GET /tile/{z}/{x}/{y}.pbf` | Indexed MVT response, zoom 0–16 |
-| `GET /admin/data` | Palette editor state |
-| `PUT /admin/theme/{key}` | Save a validated palette |
-| `POST /admin/default/{key}` | Change the default palette |
-| `DELETE /admin/theme/{key}` | Delete a non-default palette |
-| `GET /exports/options` | Available source layers and bounds |
-| `POST /exports` | Start an export with `theme`, `bbox`, `layers` |
-| `GET /exports/{id}` | Job progress and manifest |
-| `GET /exports/{id}/download` | Download a completed package |
+| `GET /health` | Kaynak veritabanına erişim |
+| `GET /themes` | Kullanılabilir paletler |
+| `GET /styles/{key}.json` | Üretilmiş MapLibre stili |
+| `GET /tile/{z}/{x}/{y}.pbf` | 0–16 yakınlaştırma düzeylerinde MVT |
+| `GET /admin/data` | Tema düzenleyicisinin durumu |
+| `PUT /admin/theme/{key}` | Doğrulanmış paleti kaydetme |
+| `POST /admin/default/{key}` | Varsayılan paleti değiştirme |
+| `DELETE /admin/theme/{key}` | Varsayılan olmayan paleti silme |
+| `GET /exports/options` | Kullanılabilir katmanlar ve sınırlar |
+| `POST /exports` | `theme`, `bbox`, `layers` ile dışa aktarma başlatma |
+| `GET /exports/{id}` | İş durumu ve paket bildirimi |
+| `GET /exports/{id}/download` | Tamamlanmış paketi indirme |
 
-Interactive OpenAPI documentation is available at `/docs`.
+Etkileşimli OpenAPI belgesi `/docs` adresindedir.
 
-## Limitations and troubleshooting
+## Sınırlar ve sorun giderme
 
-- **Regional product:** the default limit is 500,000 features; each Shapefile component stops before 1.8 GB. Split larger areas. No planet-scale performance claims, routing, search service or automatic OSM replication are provided.
-- **Core OSM content:** eight thematic layers are classified by `pipeline/osm.lua`. Coastline-derived ocean/land masks and global country context are not included. This is not a full cartographic replacement for a worldwide commercial basemap.
-- **Cartography:** SLD and MapLibre use the same palette but different rendering rules. Font metrics, labels, road casing and scale thresholds differ. Check the target WMS visually before switching institutional clients.
-- **Encoding:** UTF-8 names are retained; values over 254 encoded bytes or out-of-range numeric fields fail rather than being truncated. DBF trailing spaces/null padding are normalized.
-- **Fonts:** local Noto glyphs cover Latin/Turkish and punctuation. Additional writing systems require more glyph ranges. Destination WMS uses a GeoServer-local SansSerif font, independently of the preview fonts.
-- **Empty map:** verify the import, `DATA_BOUNDS`, layer availability and `PUBLIC_URL`. Zoom-dependent layers such as buildings/POIs appear only at larger scales.
-- **Unhealthy app:** inspect `docker compose logs app database`. Check that `.env` was configured before the database volume was initialized. Changing `DB_PASSWORD` later does not change the password stored in an existing PostgreSQL volume; perform a proper password rotation.
-- **Export failed:** use a smaller region, check the reported limit or inspect app logs for geometry/query issues. Exports use a consistent read-only snapshot; source import should be performed with the app stopped.
-- **WMS looks blank:** inspect the group/layer names, selected scale and `BGCOLOR`; WMS 1.1.1 EPSG:4326 uses longitude/latitude bounds, while 1.3.0 EPSG:4326 uses latitude/longitude.
-- **Security:** there is no built-in login. Keep the operator UI on localhost or place it behind an authenticated TLS proxy with role restrictions. PostGIS is private by default. See [SECURITY.md](SECURITY.md).
+- **Bölgesel kullanım:** paket başına varsayılan 500.000 kayıt sınırı vardır; Shapefile parçaları 1,8 GB'a yaklaşınca işlem durur. Büyük alanları bölün. Dünya ölçeğinde performans iddiası, rotalama, arama servisi veya otomatik OSM replikasyonu sunulmaz.
+- **Temel OSM içeriği:** sekiz katman `pipeline/osm.lua` ile sınıflandırılır. Kıyıdan üretilen okyanus/kara maskeleri ve küresel ülke bağlamı dahil değildir. Dünya genelinde ticari altlığın birebir karşılığı değildir.
+- **Görünüm:** SLD ve MapLibre aynı paleti kullanır, çizim kuralları farklıdır. Font ölçüleri, etiket yerleşimi, yol kenarları ve ölçek eşikleri farklı görünebilir. Kurumsal istemcileri yönlendirmeden önce WMS'yi inceleyin.
+- **Kodlama:** UTF-8 adlar korunur; 254 baytı aşan metinler veya alan sınırını aşan sayılar kesilmek yerine hata üretir. DBF uyumluluğu için sondaki boşluk/null dolgusu normalleştirilir.
+- **Fontlar:** yerel Noto glyph'leri Latin/Türkçe ve noktalama karakterlerini kapsar. Başka alfabeler ek font aralıkları gerektirir. Hedef WMS, önizleme fontlarından bağımsız GeoServer SansSerif fontunu kullanır.
+- **Boş harita:** içe aktarımı, `DATA_BOUNDS`, mevcut katmanları ve `PUBLIC_URL` değerini kontrol edin. Binalar/POI gibi katmanlar yakınlaştırınca görünür.
+- **Sağlıksız uygulama:** `docker compose logs app database` çıktısına bakın. Veritabanı volume'u oluşturulmadan önce `.env` hazırlanmış olmalıdır. Sonradan `DB_PASSWORD` değiştirmek mevcut PostgreSQL parolasını değiştirmez; uygun parola değiştirme işlemi yapın.
+- **Dışa aktarma hatası.** Daha küçük bir alan deneyin ve bildirilen sınırı ya da uygulama günlüklerindeki geometri ve sorgu hatalarını kontrol edin. Dışa aktarma, tutarlı ve salt okunur bir veritabanı anlık görüntüsü kullanır. Kaynak veriyi içe aktarırken uygulamayı durdurun.
+- **Boş WMS:** grup/katman adını, ölçeği ve `BGCOLOR` parametresini kontrol edin. WMS 1.1.1 EPSG:4326 boylam/enlem, 1.3.0 EPSG:4326 enlem/boylam sırası kullanır.
+- **Güvenlik:** yerleşik giriş sistemi yoktur. Operatör arayüzünü localhost'ta tutun veya kimlik doğrulamalı TLS proxy arkasında rol kısıtlarıyla yayımlayın. PostGIS varsayılan olarak özel ağdadır. [SECURITY.md](SECURITY.md) dosyasını okuyun.
 
-## License and contribution
+## Lisans ve katkı
 
-MapRelay application code is MIT licensed: [LICENSE](LICENSE). OSM data remains ODbL licensed and must display attribution. MapLibre and Noto fonts retain their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Data and export credentials are never part of the public source repository.
+MapRelay uygulama kodu [MIT lisanslıdır](LICENSE). OpenStreetMap verisi [ODbL lisansı](https://www.openstreetmap.org/copyright) kapsamındadır. Yayımlanan haritada **© OpenStreetMap contributors** atfını gösterin. MapLibre ve Noto yazı tiplerinin lisansları [üçüncü taraf bildirimlerinde](THIRD_PARTY_NOTICES.md) yer alır.
 
-Contributions are welcome under [CONTRIBUTING.md](CONTRIBUTING.md). This repository is prepared for publication; no hosting provider or institutional server is automatically created or modified by checking out the code.
+Katkıda bulunmak için [katkı kılavuzunu](CONTRIBUTING.md) okuyun.
 
-Primary references: [osm2pgsql Flex manual](https://osm2pgsql.org/doc/manual-v1.html), [GeoServer REST stores](https://docs.geoserver.org/stable/en/user/rest/stores/), [OpenStreetMap copyright](https://www.openstreetmap.org/copyright).
+Birincil kaynaklar: [osm2pgsql Flex kılavuzu](https://osm2pgsql.org/doc/manual-v1.html), [GeoServer REST veri kaynakları](https://docs.geoserver.org/stable/en/user/rest/stores/), [OpenStreetMap telif bilgisi](https://www.openstreetmap.org/copyright).

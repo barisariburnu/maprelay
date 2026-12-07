@@ -1,6 +1,6 @@
 # Contributing to MapRelay
 
-Read README.md (English) or README.tr.md (Türkçe) and THIRD_PARTY_NOTICES.md before contributing. Contributions must be original work or compatible licensed material with provenance. Do not introduce source code, palettes or assets from unlicensed projects.
+Before contributing, read the [Türkçe guide](README.md) or the [English guide](README.en.md), along with [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Contributions must be original work or compatible licensed material with provenance. Do not introduce source code, palettes or assets from unlicensed projects.
 
 Use Docker Engine/Desktop with Compose v2. No host Python, Node.js, PostgreSQL, GDAL or osm2pgsql installation is part of the supported workflow.
 
